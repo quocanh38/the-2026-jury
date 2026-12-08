@@ -58,10 +58,13 @@ export function JuryDeck({ review, onBackHome, onVotesUpdated }: JuryDeckProps) 
 
   useEffect(() => {
     setSlide(0);
-    setVotes(review.votes);
     const saved = localStorage.getItem(`jury_vote_${review.slug}`);
     setVotedFor(saved === "claude" || saved === "openai" || saved === "gemini" ? saved : null);
-  }, [review]);
+  }, [review.slug]);
+
+  useEffect(() => {
+    setVotes(review.votes);
+  }, [review.votes]);
 
   useEffect(() => {
     const handleKey = (e: KeyboardEvent) => {
@@ -109,11 +112,24 @@ export function JuryDeck({ review, onBackHome, onVotesUpdated }: JuryDeckProps) 
     if (!shareCardRef.current || downloading) return;
     setDownloading(true);
     try {
-      const dataUrl = await toPng(shareCardRef.current, {
-        cacheBust: true,
-        pixelRatio: 2,
-        backgroundColor: "#09090b",
-      });
+      if (document.fonts?.ready) {
+        await document.fonts.ready;
+      }
+      let dataUrl: string;
+      try {
+        dataUrl = await toPng(shareCardRef.current, {
+          cacheBust: true,
+          pixelRatio: 2,
+          backgroundColor: "#09090b",
+        });
+      } catch {
+        dataUrl = await toPng(shareCardRef.current, {
+          cacheBust: true,
+          pixelRatio: 2,
+          backgroundColor: "#09090b",
+          skipFonts: true,
+        });
+      }
       const link = document.createElement("a");
       link.download = `2026-jury-${review.slug}.png`;
       link.href = dataUrl;
@@ -139,24 +155,29 @@ export function JuryDeck({ review, onBackHome, onVotesUpdated }: JuryDeckProps) 
     `The 2026 Jury crowned me "${review.archetype}" (${review.overallScore}/100) — Claude mentored me, GPT roasted me, and Gemini predicted my 2027.\n\nVote which AI nailed it:`
   )}&url=${encodeURIComponent(shareUrl)}&hashtags=NetlifyUnwrapped`;
 
+  const hasStatsPills =
+    typeof review.inputStats.repos === "number" ||
+    typeof review.inputStats.deploys === "number" ||
+    Boolean(review.inputStats.topLanguages?.length);
+
   return (
     <div className="min-h-screen flex flex-col justify-between px-4 py-6 sm:px-8 max-w-4xl mx-auto">
       {/* Top Bar + Story Progress */}
       <div className="space-y-4">
-        <div className="flex items-center justify-between gap-3">
+        <div className="flex items-center justify-between gap-2">
           <button
             onClick={onBackHome}
-            className="inline-flex items-center gap-2 text-xs font-medium text-zinc-400 hover:text-zinc-100 transition-colors cursor-pointer"
+            className="shrink-0 inline-flex items-center gap-1.5 text-xs font-medium text-zinc-400 hover:text-zinc-100 transition-colors cursor-pointer"
           >
             <Home className="w-4 h-4" />
-            <span>The 2026 Jury</span>
+            <span className="hidden sm:inline">The 2026 Jury</span>
           </button>
-          <div className="font-mono-code text-xs text-zinc-400">
+          <div className="truncate font-mono-code text-xs text-zinc-400 text-center">
             {review.displayName} {review.handle ? `· ${review.handle}` : ""}
           </div>
           <button
             onClick={handleCopyLink}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-zinc-900 border border-zinc-800 hover:border-zinc-700 text-xs text-zinc-200 transition-colors cursor-pointer"
+            className="shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-zinc-900 border border-zinc-800 hover:border-zinc-700 text-xs text-zinc-200 transition-colors cursor-pointer"
           >
             {copied ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
             <span>{copied ? "Copied" : "Share"}</span>
@@ -164,10 +185,12 @@ export function JuryDeck({ review, onBackHome, onVotesUpdated }: JuryDeckProps) 
         </div>
 
         {/* 6 Story Progress Bars */}
-        <div className="grid grid-cols-6 gap-2">
+        <div role="tablist" aria-label="Review slides" className="grid grid-cols-6 gap-2">
           {SLIDE_LABELS.map((label, idx) => (
             <button
               key={label}
+              role="tab"
+              aria-selected={idx === slide}
               onClick={() => setSlide(idx)}
               className="group text-left cursor-pointer"
             >
@@ -233,11 +256,11 @@ export function JuryDeck({ review, onBackHome, onVotesUpdated }: JuryDeckProps) 
               “{review.tagline}”
             </p>
 
-            {(review.inputStats.topLanguages?.length || review.inputStats.highlights?.length) && (
+            {hasStatsPills && (
               <div className="mt-8 pt-6 border-t border-zinc-800/80 flex flex-wrap gap-2">
                 {typeof review.inputStats.repos === "number" && (
                   <span className="px-3 py-1 rounded-full bg-zinc-900 border border-zinc-800 font-mono-code text-xs text-zinc-300">
-                    {review.inputStats.repos} active repos
+                    {review.inputStats.repos} active in 2026
                   </span>
                 )}
                 {typeof review.inputStats.deploys === "number" && (
@@ -518,51 +541,59 @@ export function JuryDeck({ review, onBackHome, onVotesUpdated }: JuryDeckProps) 
           <div key="slide-5" className="animate-slide-in w-full space-y-5">
             <div
               ref={shareCardRef}
-              className="rounded-3xl border border-amber-400/30 bg-gradient-to-br from-[#0e0e12] via-[#13121a] to-[#1a140d] p-7 sm:p-10 shadow-2xl"
+              className="rounded-3xl border border-amber-400/30 bg-gradient-to-br from-[#0e0e12] via-[#13121a] to-[#1a140d] p-6 sm:p-10 shadow-2xl"
             >
-              <div className="flex items-center justify-between text-xs font-mono-code text-amber-300/90 uppercase tracking-widest">
+              <div className="flex items-center justify-between gap-2 text-xs font-mono-code text-amber-300/90 uppercase tracking-widest">
                 <span className="inline-flex items-center gap-1.5">
-                  <Trophy className="w-3.5 h-3.5" />
+                  <Trophy className="w-3.5 h-3.5 shrink-0" />
                   The 2026 Jury
                 </span>
                 <span>Netlify Unwrapped</span>
               </div>
 
-              <div className="mt-6 flex items-end justify-between gap-4">
-                <div>
+              <div className="mt-6 flex items-start justify-between gap-4">
+                <div className="min-w-0">
                   <div className="text-sm text-zinc-400">
                     {review.displayName} {review.handle || ""}
                   </div>
-                  <div className="mt-1 font-serif-display text-4xl sm:text-5xl text-zinc-50">
+                  <div className="mt-1.5 font-serif-display text-3xl sm:text-5xl leading-[1.15] text-zinc-50">
                     {review.archetype}
                   </div>
                 </div>
-                <div className="text-right">
+                <div className="shrink-0 text-right">
                   <div className="font-mono-code text-[10px] uppercase text-zinc-400">Overall</div>
-                  <div className="font-mono-code text-4xl font-bold text-amber-300">
+                  <div className="font-mono-code text-3xl sm:text-4xl font-bold text-amber-300 leading-none mt-1">
                     {review.overallScore}
                   </div>
                 </div>
               </div>
 
-              <p className="mt-4 text-sm sm:text-base text-zinc-300">“{review.tagline}”</p>
+              <p className="mt-5 text-sm sm:text-base text-zinc-300 leading-relaxed">
+                “{review.tagline}”
+              </p>
 
-              <div className="mt-6 grid grid-cols-3 gap-3">
-                <div className="rounded-xl bg-black/40 border border-amber-400/20 p-3">
+              <div className="mt-6 grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div className="rounded-xl bg-black/40 border border-amber-400/20 p-3.5">
                   <div className="font-mono-code text-[10px] text-amber-300">CLAUDE · {claude.score}</div>
-                  <div className="mt-1 text-xs text-zinc-200 line-clamp-2">“{claude.headline}”</div>
+                  <div className="mt-1.5 text-xs text-zinc-200 leading-relaxed line-clamp-3">
+                    “{claude.headline}”
+                  </div>
                 </div>
-                <div className="rounded-xl bg-black/40 border border-rose-400/20 p-3">
+                <div className="rounded-xl bg-black/40 border border-rose-400/20 p-3.5">
                   <div className="font-mono-code text-[10px] text-rose-300">GPT · {openai.score}</div>
-                  <div className="mt-1 text-xs text-zinc-200 line-clamp-2">“{openai.headline}”</div>
+                  <div className="mt-1.5 text-xs text-zinc-200 leading-relaxed line-clamp-3">
+                    “{openai.headline}”
+                  </div>
                 </div>
-                <div className="rounded-xl bg-black/40 border border-sky-400/20 p-3">
+                <div className="rounded-xl bg-black/40 border border-sky-400/20 p-3.5">
                   <div className="font-mono-code text-[10px] text-sky-300">GEMINI · {gemini.score}</div>
-                  <div className="mt-1 text-xs text-zinc-200 line-clamp-2">“{gemini.headline}”</div>
+                  <div className="mt-1.5 text-xs text-zinc-200 leading-relaxed line-clamp-3">
+                    “{gemini.headline}”
+                  </div>
                 </div>
               </div>
 
-              <div className="mt-6 pt-4 border-t border-white/10 flex items-center justify-between text-[11px] font-mono-code text-zinc-400">
+              <div className="mt-6 pt-4 border-t border-white/10 flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono-code text-zinc-400">
                 <span>Powered by Netlify AI Gateway + Netlify Database</span>
                 <span>/r/{review.slug}</span>
               </div>
@@ -605,24 +636,25 @@ export function JuryDeck({ review, onBackHome, onVotesUpdated }: JuryDeckProps) 
       </div>
 
       {/* Bottom Controls */}
-      <div className="flex items-center justify-between pt-2">
+      <div className="flex items-center justify-between gap-2 pt-2">
         <button
           onClick={() => setSlide((s) => Math.max(0, s - 1))}
           disabled={slide === 0}
-          className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-zinc-900 border border-zinc-800 text-sm text-zinc-200 disabled:opacity-30 hover:border-zinc-700 transition-colors cursor-pointer disabled:cursor-not-allowed"
+          className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-zinc-900 border border-zinc-800 text-sm text-zinc-200 hover:border-zinc-700 disabled:opacity-35 disabled:hover:border-zinc-800 transition-colors cursor-pointer disabled:cursor-not-allowed"
         >
           <ArrowLeft className="w-4 h-4" />
           <span>Back</span>
         </button>
 
-        <span className="font-mono-code text-xs text-zinc-500">
-          Slide {slide + 1} / {SLIDE_LABELS.length} · Use ← → keys
+        <span className="font-mono-code text-xs text-zinc-500 text-center">
+          Slide {slide + 1} / {SLIDE_LABELS.length}
+          <span className="hidden sm:inline"> · Use ← → keys</span>
         </span>
 
         <button
           onClick={() => setSlide((s) => Math.min(SLIDE_LABELS.length - 1, s + 1))}
           disabled={slide === SLIDE_LABELS.length - 1}
-          className="inline-flex items-center gap-2 px-5 py-2 rounded-full bg-zinc-100 hover:bg-white text-zinc-950 font-semibold text-sm disabled:opacity-30 transition-colors cursor-pointer disabled:cursor-not-allowed"
+          className="inline-flex items-center gap-2 px-5 py-2 rounded-full bg-zinc-100 hover:bg-white text-zinc-950 font-semibold text-sm disabled:opacity-35 disabled:hover:bg-zinc-100 transition-colors cursor-pointer disabled:cursor-not-allowed"
         >
           <span>{slide === 4 ? "Share Card" : "Next"}</span>
           <ArrowRight className="w-4 h-4" />

@@ -11,6 +11,7 @@ import {
   NotebookPen,
   Play,
   Sparkles,
+  X,
 } from "lucide-react";
 import { ArchitectureModal } from "./components/ArchitectureModal";
 import { JuryDeck } from "./components/JuryDeck";
@@ -40,6 +41,7 @@ export default function App() {
   const [submitting, setSubmitting] = useState(false);
   const [statusStep, setStatusStep] = useState<string>("");
   const [error, setError] = useState<string | null>(null);
+  const [pageError, setPageError] = useState<string | null>(null);
   const [showArch, setShowArch] = useState(false);
 
   const fetchLeaderboard = async () => {
@@ -55,13 +57,13 @@ export default function App() {
 
   const loadReviewBySlug = async (slug: string) => {
     setLoadingSlug(true);
-    setError(null);
+    setPageError(null);
     try {
       const res = await fetch(`/api/reviews/${encodeURIComponent(slug)}`);
       if (res.ok) {
         setActiveReview((await res.json()) as ReviewRecord);
       } else {
-        setError("That 2026 Jury dossier could not be found.");
+        setPageError(`Dossier "/r/${slug}" was not found. Pick a demo below or summon the jury for your own 2026.`);
         window.history.replaceState({}, "", "/");
       }
     } finally {
@@ -141,6 +143,14 @@ export default function App() {
         throw new Error(reviewData.error || "The AI jury could not reach a verdict.");
       }
 
+      // Clear form so returning home starts fresh
+      setUsername("");
+      setNetlifyToken("");
+      setDisplayName("");
+      setNotes("");
+      setError(null);
+      setPageError(null);
+
       openReview(reviewData as ReviewRecord);
       fetchLeaderboard();
     } catch (err) {
@@ -210,6 +220,24 @@ export default function App() {
           </div>
         </header>
 
+        {/* Top 404 / Route Banner */}
+        {pageError && (
+          <div
+            role="alert"
+            className="flex items-center justify-between gap-3 rounded-2xl border border-rose-500/35 bg-rose-500/10 px-4 py-3 text-sm text-rose-100"
+          >
+            <span>{pageError}</span>
+            <button
+              type="button"
+              onClick={() => setPageError(null)}
+              aria-label="Dismiss notice"
+              className="shrink-0 p-1 rounded-lg hover:bg-rose-500/20 text-rose-200 cursor-pointer"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+        )}
+
         {/* Hero */}
         <section className="text-center max-w-3xl mx-auto space-y-5">
           <p className="font-mono-code text-xs uppercase tracking-[0.22em] text-amber-300/90">
@@ -242,7 +270,16 @@ export default function App() {
         </section>
 
         {/* Instant Demo Strip (0-friction for judges!) */}
-        {leaderboard && leaderboard.featured.length > 0 && (
+        {loadingBoard && !leaderboard ? (
+          <section className="space-y-3 animate-pulse">
+            <div className="h-4 w-64 bg-zinc-800/80 rounded" />
+            <div className="grid sm:grid-cols-3 gap-3.5">
+              <div className="h-32 rounded-2xl bg-zinc-900/60 border border-zinc-800/70" />
+              <div className="h-32 rounded-2xl bg-zinc-900/60 border border-zinc-800/70" />
+              <div className="h-32 rounded-2xl bg-zinc-900/60 border border-zinc-800/70" />
+            </div>
+          </section>
+        ) : leaderboard && leaderboard.featured.length > 0 ? (
           <section className="space-y-3">
             <div className="flex items-center justify-between">
               <span className="font-mono-code text-xs uppercase tracking-widest text-zinc-400">
@@ -275,7 +312,7 @@ export default function App() {
               ))}
             </div>
           </section>
-        )}
+        ) : null}
 
         {/* Main Generator Card */}
         <section className="rounded-3xl border border-zinc-800 bg-zinc-950/85 p-6 sm:p-9 shadow-2xl">
@@ -304,7 +341,11 @@ export default function App() {
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <h2 className="text-xl font-bold text-zinc-100">Summon the Jury for Your 2026</h2>
                 {/* Mode Tabs */}
-                <div className="inline-flex rounded-xl bg-zinc-900 p-1 border border-zinc-800">
+                <div
+                  role="tablist"
+                  aria-label="Input source"
+                  className="inline-flex rounded-xl bg-zinc-900 p-1 border border-zinc-800"
+                >
                   {(
                     [
                       { id: "github", label: "GitHub", icon: GitBranch },
@@ -314,6 +355,8 @@ export default function App() {
                   ).map(({ id, label, icon: Icon }) => (
                     <button
                       type="button"
+                      role="tab"
+                      aria-selected={mode === id}
                       key={id}
                       onClick={() => {
                         setMode(id);
@@ -380,8 +423,7 @@ export default function App() {
                     </div>
                     <div>
                       <label className="block text-xs font-medium text-zinc-300 mb-1.5">
-                        Netlify Personal Access Token{" "}
-                        <span className="text-zinc-500">(read-only, never stored)</span>
+                        Netlify Access Token
                       </label>
                       <input
                         type="password"
@@ -391,6 +433,9 @@ export default function App() {
                         placeholder="nfp_..."
                         className="w-full rounded-xl bg-zinc-900 border border-zinc-800 focus:border-amber-400/60 focus:outline-none px-4 py-3 text-sm text-zinc-100 placeholder:text-zinc-600 font-mono-code"
                       />
+                      <p className="mt-1 text-[11px] text-zinc-500">
+                        Read-only Personal Access Token · never stored
+                      </p>
                     </div>
                   </div>
                   <div>

@@ -22,10 +22,16 @@ export default async (request: Request, context: Context) => {
   }
 
   const slug = match[1];
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), 2500);
+
   try {
     const apiRes = await fetch(`${url.origin}/api/reviews/${encodeURIComponent(slug)}`, {
       headers: { Accept: "application/json" },
+      signal: controller.signal,
     });
+    clearTimeout(timeoutId);
+
     if (!apiRes.ok) {
       return response;
     }
@@ -67,6 +73,7 @@ export default async (request: Request, context: Context) => {
       headers,
     });
   } catch {
+    clearTimeout(timeoutId);
     return response;
   }
 };

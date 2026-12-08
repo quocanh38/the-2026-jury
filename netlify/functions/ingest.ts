@@ -118,7 +118,7 @@ export default async (req: Request) => {
         handle: `@${user.login}`,
         sourceType: "github",
         inputStats: {
-          repos: repos2026.length || activeRepos.length,
+          repos: repos2026.length,
           topLanguages,
           highlights: highlights.slice(0, 4),
         },
